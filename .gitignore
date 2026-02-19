@@ -1,0 +1,9 @@
+search_query/
+stats/
+channels.json
+url.json
+__pycache__/
+*.ids
+*.json
+!requirements.txt
+!chatgpt-chatgpt-edits.mp4
