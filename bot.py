@@ -377,30 +377,44 @@ async def image_handler(message: types.Message):
     wait_msg = await message.answer("🎨 <i>Rasm chizilyapti...</i>", parse_mode="HTML")
     
     prompt = message.text
-    # GET so'rovi ishonchliroq ishlaydi
-    api_url = f"http://apo-fares.abrdns.com/nano-banana.php?mode=create&prompt={prompt.replace(' ', '%20')}"
+    import urllib.parse
+    encoded_prompt = urllib.parse.quote(prompt)
+    api_url = f"http://apo-fares.abrdns.com/nano-banana.php?mode=create&prompt={encoded_prompt}"
     
     async with aiohttp.ClientSession() as session:
-        try:
-            async with session.get(api_url) as response:
-                if response.status == 200:
-                    data = await response.json(content_type=None)
-                    if data.get("success") and data.get("url"):
-                        image_url = data["url"]
-                        await bot.send_photo(
-                            chat_id=message.chat.id,
-                            photo=image_url,
-                            caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: {BOT_USERNAME}",
-                            parse_mode="HTML"
-                        )
-                        await wait_msg.delete()
+        for attempt in range(3): # 3 marta urinish
+            try:
+                async with session.get(api_url, timeout=60) as response:
+                    if response.status == 200:
+                        data = await response.json(content_type=None)
+                        if data.get("success") and data.get("url"):
+                            image_url = data["url"]
+                            await bot.send_photo(
+                                chat_id=message.chat.id,
+                                photo=image_url,
+                                caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: {BOT_USERNAME}",
+                                parse_mode="HTML"
+                            )
+                            await wait_msg.delete()
+                            return
+                        else:
+                            await wait_msg.edit_text("❌ API noto'g'ri javob berdi. Iltimos, boshqa matn yozib ko'ring.")
+                            return
+                    elif response.status == 502:
+                        if attempt < 2:
+                            await wait_msg.edit_text(f"🎨 <i>Server biroz band (502). Qayta urinilmoqda... {attempt+1}/3</i>", parse_mode="HTML")
+                            await asyncio.sleep(2)
+                            continue
+                        else:
+                            await wait_msg.edit_text("❌ Rasm yaratish serveri hozirda yuklama ostida (502). Keyinroq urinib ko'ring.")
+                            return
                     else:
-                        await wait_msg.edit_text("❌ Rasm yaratishda xatolik yuz berdi. API noto'g'ri javob berdi.")
-                else:
-                    await wait_msg.edit_text(f"❌ API xatosi: {response.status}")
-        except Exception as e:
-            print(f"Image gen error: {e}")
-            await wait_msg.edit_text("⚠️ Xatolik yuz berdi. Iltimos qaytadan urining.")
+                        await wait_msg.edit_text(f"❌ API xatosi: {response.status}")
+                        return
+            except Exception as e:
+                print(f"Image gen error (attempt {attempt+1}): {e}")
+                if attempt == 2:
+                    await wait_msg.edit_text("⚠️ Xatolik yuz berdi. Tarmoq ulanishini tekshiring.")
 
 @dp.message(UserStates.gpt_mode)
 async def gpt_handler(message: types.Message):
