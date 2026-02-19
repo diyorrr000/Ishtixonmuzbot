@@ -143,7 +143,6 @@ async def start_handler(message: types.Message, state: FSMContext):
         full_name = user.full_name
         username = f"@{user.username}" if user.username else "Mavjud emas"
         user_id = user.id
-        
         admin_text = (
             "🔔 <b>Yangi foydalanuvchi qo'shildi!</b>\n\n"
             f"👤 <b>Ismi:</b> {full_name}\n"
@@ -152,16 +151,17 @@ async def start_handler(message: types.Message, state: FSMContext):
             "📱 <b>Tel:</b> Ulashilmagan"
         )
         
-        try:
-            # Profil rasmini olish
-            photos = await bot.get_user_profile_photos(user_id, limit=1)
-            if photos.total_count > 0:
-                photo_file_id = photos.photos[0][-1].file_id
-                await bot.send_photo(chat_id=ADMIN_ID, photo=photo_file_id, caption=admin_text, parse_mode="HTML")
-            else:
-                await bot.send_message(chat_id=ADMIN_ID, text=admin_text, parse_mode="HTML")
-        except Exception as e:
-            print(f"Admin notification error: {e}")
+        for admin_id in ADMIN_IDS:
+            try:
+                # Profil rasmini olish
+                photos = await bot.get_user_profile_photos(user_id, limit=1)
+                if photos.total_count > 0:
+                    photo_file_id = photos.photos[0][-1].file_id
+                    await bot.send_photo(chat_id=admin_id, photo=photo_file_id, caption=admin_text, parse_mode="HTML")
+                else:
+                    await bot.send_message(chat_id=admin_id, text=admin_text, parse_mode="HTML")
+            except Exception as e:
+                print(f"Admin notification error (Admin: {admin_id}): {e}")
 
     not_subbed = await check_sub(message.from_user.id)
     if not_subbed:
@@ -169,8 +169,9 @@ async def start_handler(message: types.Message, state: FSMContext):
                              reply_markup=sub_keyboard(not_subbed), parse_mode="HTML")
         return
 
+    first_name = message.from_user.first_name
     text = (
-        "🚀 <b>KuylaTop Bot-ga xush kelibsiz!</b>\n\n"
+        f"🚀 <b>{first_name}, KuylaTop Bot-ga xush kelibsiz!</b>\n\n"
         "Kerakli bo'limni tanlang 👇"
     )
     
@@ -390,7 +391,7 @@ async def image_handler(message: types.Message):
                         await bot.send_photo(
                             chat_id=message.chat.id,
                             photo=image_url,
-                            caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: @secureXXX",
+                            caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: {BOT_USERNAME}",
                             parse_mode="HTML"
                         )
                         await wait_msg.delete()
@@ -418,7 +419,7 @@ async def gpt_handler(message: types.Message):
     
     # System prompt qo'shish
     # API faqat bitta 'message' qabul qilgani uchun matnni boshiga qo'shib yuboramiz
-    system_prompt = "Siz aqlli AI yordamchisiz. Javoblaringiz aniq va tiniq bo'lishi kerak. Sizning egangiz @secureXXX. "
+    system_prompt = f"Siz aqlli AI yordamchisiz. Javoblaringiz aniq va tiniq bo'lishi kerak. Sizning egangiz {BOT_USERNAME}. "
     full_prompt = system_prompt + message.text
     
     encoded_text = full_prompt.replace(" ", "%20") # Oddiy url encoding
