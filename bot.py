@@ -171,8 +171,14 @@ async def start_handler(message: types.Message, state: FSMContext):
 
     first_name = message.from_user.first_name
     text = (
-        f"🚀 <b>{first_name}, KuylaTop Bot-ga xush kelibsiz!</b>\n\n"
-        "Kerakli bo'limni tanlang 👇"
+        f"🚀 <b>{first_name}, KuylaTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
+        "🌟 Siz uchun nima qila olaman? 🌟\n"
+        "1️⃣ Tez va oson! 🎥🔥\n"
+        "2️⃣ Musiqani nomidan aniqlang! 🎧\n"
+        "3️⃣ Asosiysi reklamalarsiz!\n"
+        "4️⃣ Har qanday musiqani yuklab oling!\n\n"
+        "👉 Boshlash uchun musiqa nomini yuboring! 🚀\n\n"
+        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! �</b>"
     )
     
     await message.answer(text, reply_markup=main_menu(), parse_mode="HTML")
@@ -611,6 +617,11 @@ async def handle_ping(request):
     return web.Response(text="Bot is running!")
 
 async def main():
+    # Bot buyruqlarini o'rnatish
+    await bot.set_my_commands([
+        types.BotCommand(command="start", description="Botni boshlash va yangilash")
+    ])
+
     # Render uchun HTTP server (Port binding)
     app = web.Application()
     app.router.add_get('/', handle_ping)
