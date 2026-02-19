@@ -170,38 +170,31 @@ async def start_handler(message: types.Message, state: FSMContext):
         return
 
     first_name = message.from_user.first_name
+    
+    # Inline tugma: Guruhga qo'shish
+    kb = InlineKeyboardBuilder()
+    kb.row(InlineKeyboardButton(text="➕ Добавить группу", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new"))
+    
     text = (
         f"🚀 <b>{first_name}, KuylaTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
         "🌟 Siz uchun nima qila olaman? 🌟\n"
-        "1️⃣ Tez va oson! 🎥🔥\n"
+        "1️⃣ Tez va oson! 🎥 🔥\n"
         "2️⃣ Musiqani nomidan aniqlang! 🎧\n"
         "3️⃣ Asosiysi reklamalarsiz!\n"
         "4️⃣ Har qanday musiqani yuklab oling!\n\n"
         "👉 Boshlash uchun musiqa nomini yuboring! 🚀\n\n"
-        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! �</b>"
+        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌\n\n"
+        "👇 Kerakli bo'limni pastdagi menyudan tanlang:</b>"
     )
     
-    await message.answer(text, reply_markup=main_menu(), parse_mode="HTML")
+    await message.answer(text, reply_markup=kb.as_markup(), parse_mode="HTML")
+    # Reply menyuni ham chiqarib qo'yamiz
+    await message.answer("Menyu ochildi 👇", reply_markup=main_menu())
 
 @dp.message(F.text == "🎵 Musiqa qidirish")
 async def music_mode_start(message: types.Message, state: FSMContext):
     await state.set_state(UserStates.music_mode)
-    
-    keyboard = InlineKeyboardBuilder()
-    keyboard.row(InlineKeyboardButton(text="➕ Добавить группу", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new"))
-    
-    text = (
-        "🚀 <b>KuylaTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
-        "🌟 Siz uchun nima qila olaman? 🌟\n"
-        "1️⃣ Tez va oson! 🎥🔥\n"
-        "2️⃣ Musiqani nomidan aniqlang! 🎧\n"
-        "3️⃣ Asosiysi reklamalarsiz!\n"
-        "4️⃣ Har qanday musiqani yuklab oling!\n\n"
-        "<blockquote>👉 Boshlash uchun musiqa nomini yuboring! 🚀</blockquote>\n\n"
-        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌</b>"
-    )
-    
-    await message.answer(text, reply_markup=keyboard.as_markup(), parse_mode="HTML")
+    await message.answer("🎵 <b>Musiqa qidirish rejimi faollashdi.</b>\n\nMusiqa nomini yozib yuboring:", parse_mode="HTML")
 
 @dp.message(F.text == "🤖 GPT Chat")
 async def gpt_mode_start(message: types.Message, state: FSMContext):
