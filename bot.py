@@ -40,7 +40,6 @@ class UserStates(StatesGroup):
     choosing_mode = State()
     music_mode = State()
     gpt_mode = State()
-    image_mode = State()
 
 class AdminStates(StatesGroup):
     broadcast_text = State()
@@ -119,7 +118,6 @@ def admin_keyboard():
 def main_menu():
     builder = ReplyKeyboardBuilder()
     builder.row(KeyboardButton(text="🎵 Musiqa qidirish"), KeyboardButton(text="🤖 GPT Chat"))
-    builder.row(KeyboardButton(text="🎨 Rasm yaratish"))
     return builder.as_markup(resize_keyboard=True)
 
 def sub_keyboard(not_subbed):
@@ -207,11 +205,6 @@ async def gpt_mode_start(message: types.Message, state: FSMContext):
         await message.answer_video(video=FSInputFile(video_path), caption=caption, parse_mode="HTML")
     else:
         await message.answer(caption, parse_mode="HTML")
-
-@dp.message(F.text == "🎨 Rasm yaratish")
-async def image_mode_start(message: types.Message, state: FSMContext):
-    await state.set_state(UserStates.image_mode)
-    await message.answer("🎨 <b>Rasm yaratish rejimi faollashdi.</b>\n\nRasm uchun matn (prompt) yuboring:", parse_mode="HTML")
 
 @dp.callback_query(F.data == "check_sub")
 async def check_sub_callback(callback: types.CallbackQuery, state: FSMContext):
@@ -304,7 +297,11 @@ async def add_ch_start(callback: types.CallbackQuery, state: FSMContext):
 
 @dp.message(AdminStates.add_channel_username, F.from_user.id.in_(ADMIN_IDS))
 async def perform_add_ch_username(message: types.Message, state: FSMContext):
-    await state.update_data(ch_username=message.text)
+    username = message.text.strip()
+    if not username.startswith("@"):
+        await message.answer("❌ Xato! Kanal username-i @ belgisi bilan boshlanishi kerak.")
+        return
+    await state.update_data(ch_username=username)
     await message.answer("Kanal nomini yuboring (tugmada ko'rinadigan nom):")
     await state.set_state(AdminStates.add_channel_name)
 
@@ -363,63 +360,10 @@ async def on_user_leave(update: types.ChatMemberUpdated):
 
 # --- QIDIRUV VA AI ---
 
-@dp.message(UserStates.image_mode)
-async def image_handler(message: types.Message):
-    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
-        return
-
-    not_subbed = await check_sub(message.from_user.id)
-    if not_subbed:
-        await message.answer("<b>Botdan foydalanish uchun quyidagi kanallarga a'zo bo'ling:</b>", 
-                             reply_markup=sub_keyboard(not_subbed), parse_mode="HTML")
-        return
-
-    wait_msg = await message.answer("🎨 <i>Rasm chizilyapti...</i>", parse_mode="HTML")
-    
-    prompt = message.text
-    import urllib.parse
-    encoded_prompt = urllib.parse.quote(prompt)
-    api_url = f"http://apo-fares.abrdns.com/nano-banana.php?mode=create&prompt={encoded_prompt}"
-    
-    async with aiohttp.ClientSession() as session:
-        for attempt in range(3): # 3 marta urinish
-            try:
-                async with session.get(api_url, timeout=60) as response:
-                    if response.status == 200:
-                        data = await response.json(content_type=None)
-                        if data.get("success") and data.get("url"):
-                            image_url = data["url"]
-                            await bot.send_photo(
-                                chat_id=message.chat.id,
-                                photo=image_url,
-                                caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: {BOT_USERNAME}",
-                                parse_mode="HTML"
-                            )
-                            await wait_msg.delete()
-                            return
-                        else:
-                            await wait_msg.edit_text("❌ API noto'g'ri javob berdi. Iltimos, boshqa matn yozib ko'ring.")
-                            return
-                    elif response.status == 502:
-                        if attempt < 2:
-                            await wait_msg.edit_text(f"🎨 <i>Server biroz band (502). Qayta urinilmoqda... {attempt+1}/3</i>", parse_mode="HTML")
-                            await asyncio.sleep(2)
-                            continue
-                        else:
-                            await wait_msg.edit_text("❌ Rasm yaratish serveri hozirda yuklama ostida (502). Keyinroq urinib ko'ring.")
-                            return
-                    else:
-                        await wait_msg.edit_text(f"❌ API xatosi: {response.status}")
-                        return
-            except Exception as e:
-                print(f"Image gen error (attempt {attempt+1}): {e}")
-                if attempt == 2:
-                    await wait_msg.edit_text("⚠️ Xatolik yuz berdi. Tarmoq ulanishini tekshiring.")
-
 @dp.message(UserStates.gpt_mode)
 async def gpt_handler(message: types.Message):
     # Admin tugmalari bo'lsa to'xtatish
-    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
         return
 
     not_subbed = await check_sub(message.from_user.id)
@@ -461,7 +405,7 @@ async def gpt_handler(message: types.Message):
 @dp.message(UserStates.music_mode)
 async def search_handler(message: types.Message, state: FSMContext):
     # Admin panel yoki rejim o'zgartirish tugmalari bo'lsa
-    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
         return
 
     # Noto'g'ri buyruqlarni tutish
