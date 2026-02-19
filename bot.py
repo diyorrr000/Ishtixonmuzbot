@@ -18,7 +18,6 @@ from aiogram.exceptions import TelegramBadRequest
 API_TOKEN = '7650384625:AAGudeindFRoHrRzfmjycLLuygn5kHXEM0g'
 ADMIN_IDS = [7306854093, 5562515311]  # Ikki kishi admin
 BOT_USERNAME = "@Kuylatopbot"
-PERMANENT_CHANNEL = {"username": "@secureXXX_dev", "name": "SECUREXXX"}
 
 # Papkalar va fayllar
 for folder in ['stats', 'search_query']:
@@ -93,8 +92,7 @@ def save_pending_request(user_id, chat_id):
         json.dump(data, f)
 
 async def check_sub(user_id):
-    channels = get_channels()
-    all_channels = channels + [PERMANENT_CHANNEL]
+    all_channels = get_channels()
     pending = get_pending_requests().get(str(user_id), [])
     
     not_subbed = []
@@ -314,10 +312,10 @@ async def perform_forward(message: types.Message, state: FSMContext):
 @dp.message(F.text == "🔗 Kanallar", F.from_user.id.in_(ADMIN_IDS))
 async def channel_menu(message: types.Message):
     channels = get_channels()
-    ch_list = f"<b>Doimiy kanal:</b>\n1. {PERMANENT_CHANNEL['username']} ({PERMANENT_CHANNEL['name']})\n\n<b>Qo'shilgan kanallar:</b>\n"
+    ch_list = f"<b>Majburiy kanallar ro'yxati:</b>\n\n"
     builder = InlineKeyboardBuilder()
     for i, ch in enumerate(channels):
-        ch_list += f"{i+2}. {ch['username']} ({ch.get('name', 'Nomsiz')})\n"
+        ch_list += f"{i+1}. {ch['username']} ({ch.get('name', 'Nomsiz')})\n"
         builder.row(InlineKeyboardButton(text=f"❌ {ch['username']}", callback_data=f"del_ch_{i}"))
     
     builder.row(InlineKeyboardButton(text="➕ Kanal qo'shish", callback_data="add_ch"))
@@ -393,12 +391,13 @@ async def on_user_leave(update: types.ChatMemberUpdated):
             chat_handle = "@" + chat_handle
         
         # Agar bot kuzatayotgan kanallardan biri bo'lsa
-        if chat_handle == PERMANENT_CHANNEL['username'] or chat_handle in [c['username'] for c in channels]:
+        matched_ch = next((c for c in channels if c['username'] == chat_handle), None)
+        if matched_ch:
             try:
                 await bot.send_message(
                     chat_id=user_id,
                     text=f"<b>⚠️ Siz {chat_handle} kanalidan chiqib ketdingiz.</b>\n\nBotdan foydalanishda davom etish uchun qaytadan a'zo bo'ling!",
-                    reply_markup=sub_keyboard([{"username": chat_handle, "name": "SECUREXXX" if chat_handle == PERMANENT_CHANNEL['username'] else chat_handle}]),
+                    reply_markup=sub_keyboard([matched_ch]),
                     parse_mode="HTML"
                 )
             except Exception:
