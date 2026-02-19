@@ -377,12 +377,12 @@ async def image_handler(message: types.Message):
     wait_msg = await message.answer("🎨 <i>Rasm chizilyapti...</i>", parse_mode="HTML")
     
     prompt = message.text
-    api_url = "http://apo-fares.abrdns.com/nano-banana.php"
-    payload = {"mode": "create", "prompt": prompt}
+    # GET so'rovi ishonchliroq ishlaydi
+    api_url = f"http://apo-fares.abrdns.com/nano-banana.php?mode=create&prompt={prompt.replace(' ', '%20')}"
     
     async with aiohttp.ClientSession() as session:
         try:
-            async with session.post(api_url, json=payload) as response:
+            async with session.get(api_url) as response:
                 if response.status == 200:
                     data = await response.json(content_type=None)
                     if data.get("success") and data.get("url"):
@@ -395,7 +395,7 @@ async def image_handler(message: types.Message):
                         )
                         await wait_msg.delete()
                     else:
-                        await wait_msg.edit_text("❌ Rasm yaratishda xatolik yuz berdi.")
+                        await wait_msg.edit_text("❌ Rasm yaratishda xatolik yuz berdi. API noto'g'ri javob berdi.")
                 else:
                     await wait_msg.edit_text(f"❌ API xatosi: {response.status}")
         except Exception as e:
