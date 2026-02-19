@@ -17,7 +17,7 @@ from aiogram.exceptions import TelegramBadRequest
 # --- KONFIGURATSIYA ---
 API_TOKEN = '7650384625:AAGudeindFRoHrRzfmjycLLuygn5kHXEM0g'
 ADMIN_IDS = [7306854093, 5562515311]  # Ikki kishi admin
-BOT_USERNAME = "@kuynavocopybot"
+BOT_USERNAME = "@Kuylatopbot"
 PERMANENT_CHANNEL = {"username": "@secureXXX_dev", "name": "SECUREXXX"}
 
 # Papkalar va fayllar
@@ -170,7 +170,7 @@ async def start_handler(message: types.Message, state: FSMContext):
         return
 
     text = (
-        "🚀 <b>KuynavoTop Bot-ga xush kelibsiz!</b>\n\n"
+        "🚀 <b>KuylaTop Bot-ga xush kelibsiz!</b>\n\n"
         "Kerakli bo'limni tanlang 👇"
     )
     
@@ -184,14 +184,14 @@ async def music_mode_start(message: types.Message, state: FSMContext):
     keyboard.row(InlineKeyboardButton(text="➕ Добавить группу", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new"))
     
     text = (
-        "🚀 <b>KuynavoTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
+        "🚀 <b>KuylaTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
         "🌟 Siz uchun nima qila olaman? 🌟\n"
         "1️⃣ Tez va oson! 🎥🔥\n"
         "2️⃣ Musiqani nomidan aniqlang! 🎧\n"
         "3️⃣ Asosiysi reklamalarsiz!\n"
         "4️⃣ Har qanday musiqani yuklab oling!\n\n"
         "<blockquote>👉 Boshlash uchun musiqa nomini yuboring! 🚀</blockquote>\n\n"
-        "KuynavoTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌</b>"
+        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌</b>"
     )
     
     await message.answer(text, reply_markup=keyboard.as_markup(), parse_mode="HTML")
@@ -545,10 +545,18 @@ async def music_callback(callback: types.CallbackQuery):
         return
     with open(file_path, "r", encoding="utf-8") as f: data = json.load(f)
     music = data[index]
+    music_title = f"{music['title']} | {BOT_USERNAME}"
     await callback.answer("🟢")
     await bot.send_chat_action(callback.message.chat.id, "upload_voice")
-    await bot.send_audio(chat_id=callback.message.chat.id, audio=music['url'], title=music['title'], performer=BOT_USERNAME,
-                         reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="➕ Guruhga qo'shish", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new")]]))
+    await bot.send_audio(
+        chat_id=callback.message.chat.id, 
+        audio=music['url'], 
+        title=music_title, 
+        performer=BOT_USERNAME,
+        caption=f"🎧 <b>Musiqa:</b> {music['title']}\n📥 <b>Yuklab olindi:</b> {BOT_USERNAME}",
+        parse_mode="HTML",
+        reply_markup=InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="➕ Guruhga qo'shish", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new")]])
+    )
 
 @dp.callback_query(F.data.startswith("next_page-"))
 @dp.callback_query(F.data.startswith("prev_page-"))
@@ -588,8 +596,10 @@ async def inline_music_handler(inline_query: types.InlineQuery):
         results.append(types.InlineQueryResultAudio(
             id=f"music_{i}_{generate_rand_id(4)}",
             audio_url=music['url'],
-            title=music['title'],
-            performer=f"{music.get('artist', 'KuynavoTop Bot')} | @secureXXX"
+            title=f"{music['title']} | {BOT_USERNAME}",
+            performer=f"KuylaTop Bot | @secureXXX",
+            caption=f"🎧 <b>Musiqa:</b> {music['title']}\n📥 <b>Yuklab olindi:</b> {BOT_USERNAME}",
+            parse_mode="HTML"
         ))
     
     await inline_query.answer(results, cache_time=300)
@@ -608,7 +618,7 @@ async def main():
     site = web.TCPSite(runner, '0.0.0.0', int(os.environ.get('PORT', 8080)))
     await site.start()
     
-    print(f"KuynavoTop boti ishga tushdi... Port: {os.environ.get('PORT', 8080)}")
+    print(f"KuylaTop boti ishga tushdi... Port: {os.environ.get('PORT', 8080)}")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
