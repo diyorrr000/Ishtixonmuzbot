@@ -450,13 +450,15 @@ async def search_handler(message: types.Message, state: FSMContext):
     if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
         return
 
-    # Agar foydalanuvchi qaysidir rejimni tanlamagan bo'lsa va /start emas
-    if not await state.get_state() and not message.text.startswith("/"):
-        await message.answer("Iltimos, avval pastdagi menyudan bo'limni tanlang:", reply_markup=main_menu())
+    # Noto'g'ri buyruqlarni tutish
+    if message.text.startswith("/"):
+        await message.answer("❌ Noto'g'ri buyruq. Iltimos, /start bosing.")
         return
 
-    # Admin panel tugmalarini o'tkazib yubormaslik uchun
-    if message.from_user.id in ADMIN_IDS and message.text in ["📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+    # Agar foydalanuvchi rejimlardan birini tanlamagan bo'lsa
+    current_state = await state.get_state()
+    if current_state is None:
+        await message.answer("Iltimos, avval pastdagi menyudan bo'limni tanlang:", reply_markup=main_menu())
         return
 
     not_subbed = await check_sub(message.from_user.id)
@@ -465,7 +467,7 @@ async def search_handler(message: types.Message, state: FSMContext):
                              reply_markup=sub_keyboard(not_subbed), parse_mode="HTML")
         return
 
-    if message.text.startswith("/") or message.text.startswith("https://"): return
+    if message.text.startswith("https://"): return
 
     query = message.text
     loading_msg = await message.answer("🕐")
@@ -603,6 +605,11 @@ async def inline_music_handler(inline_query: types.InlineQuery):
         ))
     
     await inline_query.answer(results, cache_time=300)
+
+# --- NOTOG'RI BUYRUQLAR UCHUN ---
+@dp.message(F.text.startswith("/"))
+async def global_unknown_command(message: types.Message):
+    await message.answer("❌ Noto'g'ri buyruq. Iltimos, /start bosing.")
 
 from aiohttp import web
 
