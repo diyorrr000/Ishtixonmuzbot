@@ -84,6 +84,14 @@ async def check_sub(user_id):
 def generate_rand_id(length=8):
     return ''.join(random.choices(string.ascii_letters + string.digits, k=length))
 
+async def delete_after_delay(file_path, delay=300):
+    await asyncio.sleep(delay)
+    try:
+        if os.path.exists(file_path):
+            os.remove(file_path)
+    except Exception as e:
+        print(f"Error deleting file: {e}")
+
 async def get_json(url):
     async with aiohttp.ClientSession() as session:
         try:
@@ -418,8 +426,12 @@ async def search_handler(message: types.Message, state: FSMContext):
         return
 
     rand_id = generate_rand_id()
-    with open(f"search_query/{rand_id}.json", "w", encoding="utf-8") as f:
+    file_path = f"search_query/{rand_id}.json"
+    with open(file_path, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False, indent=4)
+
+    # 5 daqiqadan keyin o'chirishni rejalashtirish
+    asyncio.create_task(delete_after_delay(file_path, 300))
 
     count_urls = sum(1 for m in data if m.get('url'))
     await send_search_results(message.chat.id, loading_msg.message_id, data, rand_id, 0, count_urls, query)
