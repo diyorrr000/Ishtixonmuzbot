@@ -31,6 +31,7 @@ def init_json(path, default=[]):
             json.dump(default, f)
 
 init_json("channels.json", [])
+init_json("pending_requests.json", {})
 
 bot = Bot(token=API_TOKEN)
 dp = Dispatcher(storage=MemoryStorage())
@@ -45,6 +46,7 @@ class AdminStates(StatesGroup):
     broadcast_text = State()
     forward_msg = State()
     add_channel_username = State()
+    add_channel_link = State()
     add_channel_name = State()
 
 # --- YORDAMCHI FUNKSIYALAR ---
@@ -70,20 +72,43 @@ def save_channels(channels):
     with open("channels.json", "w") as f:
         json.dump(channels, f, indent=4)
 
+def get_pending_requests():
+    path = "pending_requests.json"
+    if not os.path.exists(path): return {}
+    with open(path, "r") as f:
+        try:
+            return json.load(f)
+        except:
+            return {}
+
+def save_pending_request(user_id, chat_id):
+    data = get_pending_requests()
+    uid = str(user_id)
+    cid = str(chat_id)
+    if uid not in data:
+        data[uid] = []
+    if cid not in data[uid]:
+        data[uid].append(cid)
+    with open("pending_requests.json", "w") as f:
+        json.dump(data, f)
+
 async def check_sub(user_id):
     channels = get_channels()
-    # Doimiy kanalni qo'shamiz
     all_channels = channels + [PERMANENT_CHANNEL]
+    pending = get_pending_requests().get(str(user_id), [])
     
     not_subbed = []
     for ch in all_channels:
-        username = ch['username']
+        username = str(ch['username'])
+        # Agar foydalanuvchi zayavka tashlagan bo'lsa, uni o'tkazib yuboramiz
+        if username in pending:
+            continue
+            
         try:
             member = await bot.get_chat_member(chat_id=username, user_id=user_id)
             if member.status in ["left", "kicked"]:
                 not_subbed.append(ch)
         except Exception:
-            # Bot admin emas yoki kanal topilmadi
             not_subbed.append(ch)
     return not_subbed
 
@@ -124,9 +149,18 @@ def sub_keyboard(not_subbed):
     builder = InlineKeyboardBuilder()
     for ch in not_subbed:
         name = ch.get('name', ch['username'])
-        builder.row(InlineKeyboardButton(text=f"➕ {name}", url=f"https://t.me/{ch['username'].replace('@', '')}"))
+        url = ch.get('invite_link')
+        if not url:
+            url = f"https://t.me/{ch['username'].replace('@', '')}"
+        builder.row(InlineKeyboardButton(text=f"➕ {name}", url=url))
     builder.row(InlineKeyboardButton(text="✅ Tasdiqlash", callback_data="check_sub"))
     return builder.as_markup()
+
+@dp.chat_join_request()
+async def handle_join_request(update: types.ChatJoinRequest):
+    save_pending_request(update.from_user.id, update.chat.id)
+    # Ba'zi botlarda tasdiqlash tugmasini bosgandan keyin kirishiga ruxsat berish mumkin
+    # Lekin bizning holatda faqat saqlab qo'yamiz
 
 # --- HANDLERLAR ---
 
@@ -292,16 +326,27 @@ async def channel_menu(message: types.Message):
 
 @dp.callback_query(F.data == "add_ch", F.from_user.id.in_(ADMIN_IDS))
 async def add_ch_start(callback: types.CallbackQuery, state: FSMContext):
-    await callback.message.answer("Kanal Usernamini yuboring (masalan: @kanal_user):")
+    await callback.message.answer("Kanal Usernamini (masalan: @kanal_user) yoki ID-sini (-100... bilan boshlanadi) yuboring:")
     await state.set_state(AdminStates.add_channel_username)
 
 @dp.message(AdminStates.add_channel_username, F.from_user.id.in_(ADMIN_IDS))
 async def perform_add_ch_username(message: types.Message, state: FSMContext):
     username = message.text.strip()
-    if not username.startswith("@"):
-        await message.answer("❌ Xato! Kanal username-i @ belgisi bilan boshlanishi kerak.")
+    # Tekshirish: @ bilan boshlanadi yoki -100 bilan boshlanadigan raqam
+    if not (username.startswith("@") or (username.startswith("-100") and username[4:].isdigit())):
+        await message.answer("❌ Xato! Username @ bilan yoki ID -100 bilan boshlanishi kerak.")
         return
     await state.update_data(ch_username=username)
+    await message.answer("Kanalga ulanish linkini yuboring (masalan: https://t.me/kanal yoki yopiq kanal uchun https://t.me/+...):")
+    await state.set_state(AdminStates.add_channel_link)
+
+@dp.message(AdminStates.add_channel_link, F.from_user.id.in_(ADMIN_IDS))
+async def perform_add_ch_link(message: types.Message, state: FSMContext):
+    link = message.text.strip()
+    if not link.startswith("https://t.me/"):
+        await message.answer("❌ Xato! Link 'https://t.me/' bilan boshlanishi kerak.")
+        return
+    await state.update_data(ch_link=link)
     await message.answer("Kanal nomini yuboring (tugmada ko'rinadigan nom):")
     await state.set_state(AdminStates.add_channel_name)
 
@@ -309,15 +354,16 @@ async def perform_add_ch_username(message: types.Message, state: FSMContext):
 async def perform_add_ch_name(message: types.Message, state: FSMContext):
     data = await state.get_data()
     username = data['ch_username']
+    link = data['ch_link']
     name = message.text
     
     channels = get_channels()
     if not any(c['username'] == username for c in channels):
-        channels.append({"username": username, "name": name})
+        channels.append({"username": username, "invite_link": link, "name": name})
         save_channels(channels)
-        await message.answer(f"✅ {username} ({name}) qo'shildi!")
+        await message.answer(f"✅ {username} ({name}) muvaffaqiyatli qo'shildi!")
     else:
-        await message.answer("Bu kanal allaqachon bor.")
+        await message.answer("Bu kanal allaqachon qo'shilgan.")
     await state.clear()
     await channel_menu(message)
 
