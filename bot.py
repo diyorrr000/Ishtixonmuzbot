@@ -15,9 +15,10 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.exceptions import TelegramBadRequest
 
 # --- KONFIGURATSIYA ---
-API_TOKEN = '8320035672:AAHFspL05UyYA6PdUSjOUr9NH3b6oYVDrhA'
-ADMIN_ID = 7306854093  # Integer qilib saqlaymiz
+API_TOKEN = '7650384625:AAGudeindFRoHrRzfmjycLLuygn5kHXEM0g'
+ADMIN_IDS = [7306854093, 5562515311]  # Ikki kishi admin
 BOT_USERNAME = "@kuynavocopybot"
+PERMANENT_CHANNEL = {"username": "@secureXXX_dev", "name": "SECUREXXX"}
 
 # Papkalar va fayllar
 for folder in ['stats', 'search_query']:
@@ -39,11 +40,13 @@ class UserStates(StatesGroup):
     choosing_mode = State()
     music_mode = State()
     gpt_mode = State()
+    image_mode = State()
 
 class AdminStates(StatesGroup):
     broadcast_text = State()
     forward_msg = State()
-    add_channel = State()
+    add_channel_username = State()
+    add_channel_name = State()
 
 # --- YORDAMCHI FUNKSIYALAR ---
 def get_users():
@@ -70,15 +73,19 @@ def save_channels(channels):
 
 async def check_sub(user_id):
     channels = get_channels()
+    # Doimiy kanalni qo'shamiz
+    all_channels = channels + [PERMANENT_CHANNEL]
+    
     not_subbed = []
-    for ch in channels:
+    for ch in all_channels:
+        username = ch['username']
         try:
-            member = await bot.get_chat_member(chat_id=ch, user_id=user_id)
+            member = await bot.get_chat_member(chat_id=username, user_id=user_id)
             if member.status in ["left", "kicked"]:
                 not_subbed.append(ch)
         except Exception:
             # Bot admin emas yoki kanal topilmadi
-            pass
+            not_subbed.append(ch)
     return not_subbed
 
 def generate_rand_id(length=8):
@@ -112,12 +119,14 @@ def admin_keyboard():
 def main_menu():
     builder = ReplyKeyboardBuilder()
     builder.row(KeyboardButton(text="🎵 Musiqa qidirish"), KeyboardButton(text="🤖 GPT Chat"))
+    builder.row(KeyboardButton(text="🎨 Rasm yaratish"))
     return builder.as_markup(resize_keyboard=True)
 
 def sub_keyboard(not_subbed):
     builder = InlineKeyboardBuilder()
     for ch in not_subbed:
-        builder.row(InlineKeyboardButton(text="Kanalga a'zo bo'lish", url=f"https://t.me/{ch.replace('@', '')}"))
+        name = ch.get('name', ch['username'])
+        builder.row(InlineKeyboardButton(text=f"➕ {name}", url=f"https://t.me/{ch['username'].replace('@', '')}"))
     builder.row(InlineKeyboardButton(text="✅ Tasdiqlash", callback_data="check_sub"))
     return builder.as_markup()
 
@@ -199,6 +208,11 @@ async def gpt_mode_start(message: types.Message, state: FSMContext):
     else:
         await message.answer(caption, parse_mode="HTML")
 
+@dp.message(F.text == "🎨 Rasm yaratish")
+async def image_mode_start(message: types.Message, state: FSMContext):
+    await state.set_state(UserStates.image_mode)
+    await message.answer("🎨 <b>Rasm yaratish rejimi faollashdi.</b>\n\nRasm uchun matn (prompt) yuboring:", parse_mode="HTML")
+
 @dp.callback_query(F.data == "check_sub")
 async def check_sub_callback(callback: types.CallbackQuery, state: FSMContext):
     not_subbed = await check_sub(callback.from_user.id)
@@ -210,28 +224,28 @@ async def check_sub_callback(callback: types.CallbackQuery, state: FSMContext):
 
 # --- ADMIN PANEL ---
 
-@dp.message(Command("panel"), F.from_user.id == ADMIN_ID)
+@dp.message(Command("panel"), F.from_user.id.in_(ADMIN_IDS))
 async def admin_panel(message: types.Message):
     await message.answer("👑 <b>Admin Panelga xush kelibsiz!</b>", reply_markup=admin_keyboard(), parse_mode="HTML")
 
-@dp.message(F.text == "📊 Statistika", F.from_user.id == ADMIN_ID)
+@dp.message(F.text == "📊 Statistika", F.from_user.id.in_(ADMIN_IDS))
 async def stats_handler(message: types.Message):
     users = get_users()
     await message.answer(f"👥 <b>Bot foydalanuvchilari soni: {len(users)} ta</b>", parse_mode="HTML")
 
-@dp.message(F.text == "📢 Reklama", F.from_user.id == ADMIN_ID)
+@dp.message(F.text == "📢 Reklama", F.from_user.id.in_(ADMIN_IDS))
 async def ads_menu(message: types.Message):
     builder = InlineKeyboardBuilder()
     builder.row(InlineKeyboardButton(text="📝 Oddiy xabar", callback_data="send_text"))
     builder.row(InlineKeyboardButton(text="🔄 Forward (uzatish)", callback_data="send_forward"))
     await message.answer("<b>Reklama turini tanlang:</b>", reply_markup=builder.as_markup(), parse_mode="HTML")
 
-@dp.callback_query(F.data == "send_text", F.from_user.id == ADMIN_ID)
+@dp.callback_query(F.data == "send_text", F.from_user.id.in_(ADMIN_IDS))
 async def send_text_start(callback: types.CallbackQuery, state: FSMContext):
     await callback.message.answer("Reklama matnini (rasm, video bo'lishi ham mumkin) yuboring:")
     await state.set_state(AdminStates.broadcast_text)
 
-@dp.message(AdminStates.broadcast_text, F.from_user.id == ADMIN_ID)
+@dp.message(AdminStates.broadcast_text, F.from_user.id.in_(ADMIN_IDS))
 async def perform_broadcast(message: types.Message, state: FSMContext):
     users = get_users()
     await message.answer(f"🚀 Reklama {len(users)} kishiga yuborilmoqda...")
@@ -248,12 +262,12 @@ async def perform_broadcast(message: types.Message, state: FSMContext):
     
     await message.answer(f"✅ Reklama yuborildi. Qabul qildi: {count} kishi.")
 
-@dp.callback_query(F.data == "send_forward", F.from_user.id == ADMIN_ID)
+@dp.callback_query(F.data == "send_forward", F.from_user.id.in_(ADMIN_IDS))
 async def send_forward_start(callback: types.CallbackQuery, state: FSMContext):
     await callback.message.answer("Uzatilishi kerak bo'lgan xabarni yuboring:")
     await state.set_state(AdminStates.forward_msg)
 
-@dp.message(AdminStates.forward_msg, F.from_user.id == ADMIN_ID)
+@dp.message(AdminStates.forward_msg, F.from_user.id.in_(ADMIN_IDS))
 async def perform_forward(message: types.Message, state: FSMContext):
     users = get_users()
     await message.answer(f"🚀 Xabar {len(users)} kishiga uzatilmoqda...")
@@ -270,49 +284,57 @@ async def perform_forward(message: types.Message, state: FSMContext):
     
     await message.answer(f"✅ Xabar uzatildi. Qabul qildi: {count} kishi.")
 
-@dp.message(F.text == "🔗 Kanallar", F.from_user.id == ADMIN_ID)
+@dp.message(F.text == "🔗 Kanallar", F.from_user.id.in_(ADMIN_IDS))
 async def channel_menu(message: types.Message):
     channels = get_channels()
-    ch_list = ""
+    ch_list = f"<b>Doimiy kanal:</b>\n1. {PERMANENT_CHANNEL['username']} ({PERMANENT_CHANNEL['name']})\n\n<b>Qo'shilgan kanallar:</b>\n"
     builder = InlineKeyboardBuilder()
     for i, ch in enumerate(channels):
-        ch_list += f"{i+1}. {ch}\n"
-        builder.row(InlineKeyboardButton(text=f"❌ {ch}", callback_data=f"del_ch_{i}"))
+        ch_list += f"{i+2}. {ch['username']} ({ch.get('name', 'Nomsiz')})\n"
+        builder.row(InlineKeyboardButton(text=f"❌ {ch['username']}", callback_data=f"del_ch_{i}"))
     
     builder.row(InlineKeyboardButton(text="➕ Kanal qo'shish", callback_data="add_ch"))
     
-    text = "🔗 <b>Majburiy a'zolik kanallari:</b>\n\n" + (ch_list if ch_list else "Hozircha yo'q")
-    await message.answer(text, reply_markup=builder.as_markup(), parse_mode="HTML")
+    await message.answer(ch_list, reply_markup=builder.as_markup(), parse_mode="HTML")
 
-@dp.callback_query(F.data == "add_ch", F.from_user.id == ADMIN_ID)
+@dp.callback_query(F.data == "add_ch", F.from_user.id.in_(ADMIN_IDS))
 async def add_ch_start(callback: types.CallbackQuery, state: FSMContext):
-    await callback.message.answer("Kanal ID yoki Usernamenini yuboring (masalan: @secureXXX_dev):")
-    await state.set_state(AdminStates.add_channel)
+    await callback.message.answer("Kanal Usernamini yuboring (masalan: @kanal_user):")
+    await state.set_state(AdminStates.add_channel_username)
 
-@dp.message(AdminStates.add_channel, F.from_user.id == ADMIN_ID)
-async def perform_add_ch(message: types.Message, state: FSMContext):
-    ch = message.text
+@dp.message(AdminStates.add_channel_username, F.from_user.id.in_(ADMIN_IDS))
+async def perform_add_ch_username(message: types.Message, state: FSMContext):
+    await state.update_data(ch_username=message.text)
+    await message.answer("Kanal nomini yuboring (tugmada ko'rinadigan nom):")
+    await state.set_state(AdminStates.add_channel_name)
+
+@dp.message(AdminStates.add_channel_name, F.from_user.id.in_(ADMIN_IDS))
+async def perform_add_ch_name(message: types.Message, state: FSMContext):
+    data = await state.get_data()
+    username = data['ch_username']
+    name = message.text
+    
     channels = get_channels()
-    if ch not in channels:
-        channels.append(ch)
+    if not any(c['username'] == username for c in channels):
+        channels.append({"username": username, "name": name})
         save_channels(channels)
-        await message.answer(f"✅ {ch} qo'shildi!")
+        await message.answer(f"✅ {username} ({name}) qo'shildi!")
     else:
         await message.answer("Bu kanal allaqachon bor.")
     await state.clear()
     await channel_menu(message)
 
-@dp.callback_query(F.data.startswith("del_ch_"), F.from_user.id == ADMIN_ID)
+@dp.callback_query(F.data.startswith("del_ch_"), F.from_user.id.in_(ADMIN_IDS))
 async def del_ch(callback: types.CallbackQuery):
     idx = int(callback.data.split("_")[2])
     channels = get_channels()
     if 0 <= idx < len(channels):
         removed = channels.pop(idx)
         save_channels(channels)
-        await callback.answer(f"❌ {removed} o'chirildi")
+        await callback.answer(f"❌ {removed['username']} o'chirildi")
     await channel_menu(callback.message)
 
-@dp.message(F.text == "🔙 Chiqish", F.from_user.id == ADMIN_ID)
+@dp.message(F.text == "🔙 Chiqish", F.from_user.id.in_(ADMIN_IDS))
 async def exit_panel(message: types.Message):
     await message.answer("Panel yopildi.", reply_markup=types.ReplyKeyboardRemove())
 
@@ -328,12 +350,12 @@ async def on_user_leave(update: types.ChatMemberUpdated):
             chat_handle = "@" + chat_handle
         
         # Agar bot kuzatayotgan kanallardan biri bo'lsa
-        if chat_handle in channels or str(update.chat.id) in channels:
+        if chat_handle == PERMANENT_CHANNEL['username'] or chat_handle in [c['username'] for c in channels]:
             try:
                 await bot.send_message(
                     chat_id=user_id,
                     text=f"<b>⚠️ Siz {chat_handle} kanalidan chiqib ketdingiz.</b>\n\nBotdan foydalanishda davom etish uchun qaytadan a'zo bo'ling!",
-                    reply_markup=sub_keyboard([chat_handle if chat_handle else str(update.chat.id)]),
+                    reply_markup=sub_keyboard([{"username": chat_handle, "name": "SECUREXXX" if chat_handle == PERMANENT_CHANNEL['username'] else chat_handle}]),
                     parse_mode="HTML"
                 )
             except Exception:
@@ -341,10 +363,49 @@ async def on_user_leave(update: types.ChatMemberUpdated):
 
 # --- QIDIRUV VA AI ---
 
+@dp.message(UserStates.image_mode)
+async def image_handler(message: types.Message):
+    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+        return
+
+    not_subbed = await check_sub(message.from_user.id)
+    if not_subbed:
+        await message.answer("<b>Botdan foydalanish uchun quyidagi kanallarga a'zo bo'ling:</b>", 
+                             reply_markup=sub_keyboard(not_subbed), parse_mode="HTML")
+        return
+
+    wait_msg = await message.answer("🎨 <i>Rasm chizilyapti...</i>", parse_mode="HTML")
+    
+    prompt = message.text
+    api_url = "http://apo-fares.abrdns.com/nano-banana.php"
+    payload = {"mode": "create", "prompt": prompt}
+    
+    async with aiohttp.ClientSession() as session:
+        try:
+            async with session.post(api_url, json=payload) as response:
+                if response.status == 200:
+                    data = await response.json(content_type=None)
+                    if data.get("success") and data.get("url"):
+                        image_url = data["url"]
+                        await bot.send_photo(
+                            chat_id=message.chat.id,
+                            photo=image_url,
+                            caption=f"🎨 <b>Prompt:</b> {prompt}\n\nYaratuvchi: @secureXXX",
+                            parse_mode="HTML"
+                        )
+                        await wait_msg.delete()
+                    else:
+                        await wait_msg.edit_text("❌ Rasm yaratishda xatolik yuz berdi.")
+                else:
+                    await wait_msg.edit_text(f"❌ API xatosi: {response.status}")
+        except Exception as e:
+            print(f"Image gen error: {e}")
+            await wait_msg.edit_text("⚠️ Xatolik yuz berdi. Iltimos qaytadan urining.")
+
 @dp.message(UserStates.gpt_mode)
 async def gpt_handler(message: types.Message):
     # Admin tugmalari bo'lsa to'xtatish
-    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
         return
 
     not_subbed = await check_sub(message.from_user.id)
@@ -385,17 +446,17 @@ async def gpt_handler(message: types.Message):
 @dp.message(F.text, StateFilter(None))
 @dp.message(UserStates.music_mode)
 async def search_handler(message: types.Message, state: FSMContext):
+    # Admin panel yoki rejim o'zgartirish tugmalari bo'lsa
+    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat", "🎨 Rasm yaratish", "📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
+        return
+
     # Agar foydalanuvchi qaysidir rejimni tanlamagan bo'lsa va /start emas
     if not await state.get_state() and not message.text.startswith("/"):
         await message.answer("Iltimos, avval pastdagi menyudan bo'limni tanlang:", reply_markup=main_menu())
         return
 
     # Admin panel tugmalarini o'tkazib yubormaslik uchun
-    if message.from_user.id == ADMIN_ID and message.text in ["📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
-        return
-    
-    # Rejim o'zgartirilayotgan bo'lsa
-    if message.text in ["🎵 Musiqa qidirish", "🤖 GPT Chat"]:
+    if message.from_user.id in ADMIN_IDS and message.text in ["📊 Statistika", "📢 Reklama", "🔗 Kanallar", "🔙 Chiqish"]:
         return
 
     not_subbed = await check_sub(message.from_user.id)
@@ -505,6 +566,33 @@ async def pagination_callback(callback: types.CallbackQuery):
         query = lines[0].replace("🎧 ", "").replace("<blockquote>", "").replace("</blockquote>", "").strip()
     count_urls = sum(1 for m in data if m.get('url'))
     await send_search_results(callback.message.chat.id, callback.message.message_id, data, rand_id, offset, count_urls, query)
+
+# --- INLINE MODE ---
+@dp.inline_query()
+async def inline_music_handler(inline_query: types.InlineQuery):
+    query = inline_query.query
+    if not query:
+        return
+    
+    safe_query = query.replace(" ", "+")
+    api_url = f"https://melody.bigsaver.ru/MelodyTunes/API/index.php?text={safe_query}"
+    data = await get_json(api_url)
+    
+    if not data or not isinstance(data, list):
+        return
+
+    results = []
+    for i, music in enumerate(data[:30]): # Maksimum 30 ta natija
+        if not music.get('url'): continue
+        
+        results.append(types.InlineQueryResultAudio(
+            id=f"music_{i}_{generate_rand_id(4)}",
+            audio_url=music['url'],
+            title=music['title'],
+            performer=f"{music.get('artist', 'KuynavoTop Bot')} | @secureXXX"
+        ))
+    
+    await inline_query.answer(results, cache_time=300)
 
 from aiohttp import web
 
