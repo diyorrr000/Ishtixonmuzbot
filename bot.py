@@ -15,9 +15,9 @@ from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.exceptions import TelegramBadRequest
 
 # --- KONFIGURATSIYA ---
-API_TOKEN = '7650384625:AAGudeindFRoHrRzfmjycLLuygn5kHXEM0g'
-ADMIN_IDS = [7306854093, 5562515311]  # Ikki kishi admin
-BOT_USERNAME = "@Kuylatopbot"
+API_TOKEN = '7788096601:AAHvB-Z83YVXZNVoujRkHutTTY9d4sDgFzc'
+ADMIN_IDS = [7306854093, 5844404278]  
+BOT_USERNAME = "@Ishtixonmuz_bot"
 
 # Papkalar va fayllar
 for folder in ['stats', 'search_query']:
@@ -206,14 +206,14 @@ async def start_handler(message: types.Message, state: FSMContext):
     kb.row(InlineKeyboardButton(text="➕ Добавить группу", url=f"https://t.me/{BOT_USERNAME.replace('@', '')}?startgroup=new"))
     
     text = (
-        f"🚀 <b>{first_name}, KuylaTop Bot-ga xush kelibsiz! 🎥🎶✨\n\n"
+        f"🚀 <b>{first_name}, ISHTIXON MUZ bot-ga xush kelibsiz! 🎥🎶✨\n\n"
         "🌟 Siz uchun nima qila olaman? 🌟\n"
         "1️⃣ Tez va oson! 🎥 🔥\n"
         "2️⃣ Musiqani nomidan aniqlang! 🎧\n"
         "3️⃣ Asosiysi reklamalarsiz!\n"
         "4️⃣ Har qanday musiqani yuklab oling!\n\n"
         "👉 Boshlash uchun musiqa nomini yuboring! 🚀\n\n"
-        "KuylaTop Bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌\n\n"
+        "ISHTIXON MUZ bot-ni tanlaganingiz uchun tashakkur - sizning eng yaxshi media hamkoringiz! 🙌\n\n"
         "👇 Kerakli bo'limni pastdagi menyudan tanlang:</b>"
     )
     
@@ -602,7 +602,7 @@ async def inline_music_handler(inline_query: types.InlineQuery):
             id=f"music_{i}_{generate_rand_id(4)}",
             audio_url=music['url'],
             title=f"{music['title']} | {BOT_USERNAME}",
-            performer=f"KuylaTop Bot | @secureXXX",
+            performer=f"ISHTIXON MUZ bot | {BOT_USERNAME}",
             caption=f"🎧 <b>Musiqa:</b> {music['title']}\n📥 <b>Yuklab olindi:</b> {BOT_USERNAME}",
             parse_mode="HTML"
         ))
@@ -633,7 +633,7 @@ async def main():
     site = web.TCPSite(runner, '0.0.0.0', int(os.environ.get('PORT', 8080)))
     await site.start()
     
-    print(f"KuylaTop boti ishga tushdi... Port: {os.environ.get('PORT', 8080)}")
+    print(f"ISHTIXON MUZ bot ishga tushdi... Port: {os.environ.get('PORT', 8080)}")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
